@@ -14,7 +14,7 @@ Trạng thái được kiểm tra qua GitHub ngày 11/12/2026:
 | --- | --- | --- |
 | `letrungviet2005` | Chủ repo, quản trị | Có quyền quản trị repo |
 | `meomeohuhu` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
-| `DinhDuong1610` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
+| `DinhDuong1610` | Collaborator, Write | Đã chấp nhận lời mời; quyền Write được xác minh ngày 11/12/2026 |
 
 Repo nhóm: [Lab01_AutomationTesting](https://github.com/letrungviet2005/Lab01_AutomationTesting),
 chế độ Public. Kiểm tra lời mời tại [Settings → Collaborators](https://github.com/letrungviet2005/Lab01_AutomationTesting/settings/access).
@@ -158,6 +158,138 @@ Lượt chạy đầu sau khi push có 4 lỗi timeout và 9 test pass; kiểm t
 toàn bộ được kết quả trên mà không sửa mã hoặc assertion. Các bộ test dùng site
 PROD công cộng nên cần kiểm tra kết nối khi gặp timeout.
 
+---
+
+## Sprint 2 – Nửa đầu
+
+Mục tiêu: bổ sung bộ kiểm thử API với Playwright `APIRequestContext` (không dùng
+thư viện `requests`), kiểm thử chặn/giả lập mạng bằng `page.route()`, kiểm thử
+data-driven với `@pytest.mark.parametrize`, tổ chức fixture theo nhiều scope kèm
+tái sử dụng phiên đăng nhập `storage_state`, đánh dấu marker và mở rộng đủ 12 hàm
+kiểm thử giao diện (13 test case) phủ đủ 6 nhóm chức năng của Toolshop.
+
+### 1. Bộ kiểm thử API (`tests/api/`)
+
+Toàn bộ test API dùng fixture `api` (`APIRequestContext`), không so tổng sản phẩm
+cố định; test ghi dữ liệu tạo tài khoản và giỏ hàng riêng cho từng lượt chạy.
+Tổng cộng: **7 hàm test / 11 test case** được pytest thu thập với `-m api`.
+
+| Hàm test | File | Phương thức & endpoint | Tình huống | Assertion chính |
+| --- | --- | --- | --- | --- |
+| `test_status_returns_toolshop` | `tests/api/test_products_api.py` | `GET /status` | Kiểm tra dịch vụ hoạt động (`smoke`, `api`) | `status == 200`, `app_name == "Toolshop"` |
+| `test_products_first_page_has_pagination_and_product_shape` | `tests/api/test_products_api.py` | `GET /products?page=1` | Kiểm tra hợp đồng JSON và cấu trúc sản phẩm | Có đủ các khóa `current_page`, `data`, `per_page`, `total`, `last_page`; `0 < len(data) <= per_page`; mỗi sản phẩm có `id` (`str`/`int`), `name` không rỗng, `price > 0` |
+| `test_search_api_returns_only_matching_names` | `tests/api/test_products_api.py` | `GET /products/search?q=...` | Tìm kiếm theo 4 từ khóa đọc từ JSON (`pliers`, `hammer`, `saw`, `wrench`) | `status == 200`, danh sách không rỗng, mọi tên sản phẩm đều chứa từ khóa tương ứng |
+| `test_protected_or_missing_resource_returns_4xx` | `tests/api/test_products_api.py` | `GET /users/me`, `GET /products/does-not-exist` | Xử lý lỗi 4xx khi chưa có token hoặc tài nguyên không tồn tại | Trả về `401` với `/users/me` và `404` với sản phẩm không tồn tại |
+| `test_register_empty_body_returns_422_with_field_errors` | `tests/api/test_users_api.py` | `POST /users/register` | Gửi payload rỗng để kiểm tra xác thực phía máy chủ | `status == 422`, JSON trả về chứa lỗi cho `email` và `password` |
+| `test_users_me_with_token_returns_own_profile` | `tests/api/test_users_api.py` | `GET /users/me` (Bearer token) | Gọi endpoint cần xác thực bằng token của Toolshop từ `auth_headers` | `status == 200`, trường `email` khớp `test_user["email"]` |
+| `test_cart_add_product_quantity_two_is_stored` | `tests/api/test_carts_api.py` | `POST /carts`, `POST /carts/{id}`, `GET /carts/{id}` | Tạo giỏ hàng mới bằng fixture `new_cart`, thêm sản phẩm số lượng 2 và đọc lại | `POST /carts` trả `201`; `POST /carts/{id}` thành công; `GET /carts/{id}` có đúng 1 mục với `quantity == 2` và đúng `product_id` |
+
+### 2. Hai test `page.route()` (`tests/ui/test_network.py`)
+
+Cả hai test đều đăng ký `page.route()` trước khi gọi `HomePage(page).open()`:
+
+| Hàm test | Cơ chế `page.route()` | Cách kiểm tra giao diện |
+| --- | --- | --- |
+| `test_home_without_images_still_lists_products` | Chặn các yêu cầu ảnh (`.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.svg`) bằng `route.abort()` và lưu URL đã chặn | Xác nhận `home.product_names.first` vẫn hiển thị và danh sách URL bị chặn không rỗng |
+| `test_home_with_empty_product_list_shows_no_results` | Giả lập endpoint danh sách sản phẩm (`PRODUCT_LIST`) trả HTTP 200 với JSON rỗng (`EMPTY_PAGE`) bằng `route.fulfill()` | Xác nhận `home.no_results` hiển thị đúng `"There are no products found."` và `home.product_names` có số lượng bằng `0` |
+
+### 3. Kiểm thử data-driven với `@pytest.mark.parametrize`
+
+- `test_search_api_returns_only_matching_names` (`tests/api/test_products_api.py`): đọc trực tiếp từ file dữ liệu [data/search_keywords.json](data/search_keywords.json) với 4 từ khóa (`pliers`, `hammer`, `saw`, `wrench`) → **4 case**.
+- `test_protected_or_missing_resource_returns_4xx` (`tests/api/test_products_api.py`): tham số hóa cặp `(path, expected)` với ID dễ đọc (`unauthorized-profile-401`, `missing-product-404`) → **2 case**.
+- Ngoài ra, ở tầng UI có thêm `test_sort_by_price_orders_products` (`tests/ui/test_catalog.py`) tham số hóa hai chiều sắp xếp `price,asc` và `price,desc` → **2 case**.
+
+### 4. Fixture, tái sử dụng `storage_state` và marker
+
+- **Scope của fixture** (`conftest.py` và `tests/api/test_carts_api.py`):
+  - `session`: `base_url`, `api_url`, `configure_playwright`, `api`, `test_user`, `auth_token`, `auth_headers`, `auth_state`.
+  - `function`: `logged_in_page` (mỗi test nhận một browser context mới gắn sẵn phiên đăng nhập), `new_cart` (tạo giỏ hàng mới riêng cho test API giỏ hàng).
+- **Đăng nhập một lần với `storage_state`**:
+  - Fixture `test_user` đăng ký tài khoản mới ngẫu nhiên (UUID email + mật khẩu mạnh) cho mỗi phiên/worker `pytest-xdist`.
+  - Fixture `auth_state` đăng nhập một lần qua giao diện `/auth/login`, lưu trạng thái vào `tmp_path_factory.mktemp("auth") / "state.json"` (thư mục tạm của pytest, tách biệt theo từng worker khi chạy `-n 2` và không đưa lên Git).
+  - Fixture `logged_in_page` tạo browser context mới với `storage_state=auth_state` để các test cần đăng nhập tái sử dụng mà không phải đăng nhập lặp lại.
+- **Ba marker chính** khai báo trong `pytest.ini` (cùng `--strict-markers`):
+  - `smoke`: các kiểm thử nhanh, ưu tiên kiểm tra luồng chính (5 case: 4 UI + 1 API `/status`).
+  - `api`: các kiểm thử tầng API bằng `APIRequestContext` (11 case).
+  - `ui`: các kiểm thử giao diện và network route bằng Playwright (15 case).
+
+### 5. Bộ 12 test giao diện theo 6 nhóm chức năng
+
+Bộ UI chức năng gồm **12 hàm test (13 test case)** phủ đủ 6 nhóm theo hướng dẫn (tận dụng 4 smoke test từ Sprint 1 và bổ sung 8 hàm test mới), chưa tính 2 test `page.route()` trong `tests/ui/test_network.py`. Tất cả 12/12 hàm (13/13 case) đều chạy xanh.
+
+| # | Nhóm chức năng | Hàm test | File | Page Object / Fixture | Assertion chính |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Danh sách và tìm kiếm | `test_search_pliers_shows_only_matching_products` | `tests/ui/test_smoke.py` | `HomePage`, `page` | Caption chứa `pliers`; danh sách không rỗng; mọi tên đều chứa `pliers` |
+| 2 | Danh sách và tìm kiếm | `test_search_unknown_keyword_shows_no_results_message` | `tests/ui/test_catalog.py` | `HomePage`, `page` | Hiện `"There are no products found."` và 0 thẻ sản phẩm |
+| 3 | Danh sách và tìm kiếm | `test_sort_by_price_orders_products` (`price,asc`, `price,desc`) | `tests/ui/test_catalog.py` | `HomePage`, `page` | Giá các sản phẩm hiển thị được sắp xếp đúng chiều tăng/giảm |
+| 4 | Bộ lọc | `test_filter_category_hammer_shows_matching_products` | `tests/ui/test_catalog.py` | `HomePage`, `page` | Sau khi chọn danh mục `Hammer`, danh sách không rỗng và mọi tên sản phẩm chứa `hammer` |
+| 5 | Chi tiết sản phẩm | `test_add_three_claw_hammers_updates_cart_badge` | `tests/ui/test_smoke.py` | `HomePage`, `ProductPage`, `page` | Tên là `Claw Hammer`, hiện toast thêm giỏ thành công, badge giỏ bằng `3` |
+| 6 | Chi tiết sản phẩm | `test_product_detail_displays_matching_name_and_price` | `tests/ui/test_catalog.py` | `HomePage`, `ProductPage`, `page` | Trang chi tiết hiển thị đúng tên và đơn giá của sản phẩm đã bấm ở trang chủ |
+| 7 | Giỏ hàng | `test_cart_line_price_equals_unit_price_times_quantity` | `tests/ui/test_cart_ui.py` | `HomePage`, `ProductPage`, `CartPage`, `page` | Thành tiền dòng bằng `unit_price * 2`; tổng giỏ bằng tổng các dòng |
+| 8 | Giỏ hàng | `test_cart_continue_shopping_returns_to_home` | `tests/ui/test_cart_ui.py` | `HomePage`, `ProductPage`, `CartPage`, `page` | Bấm `Continue Shopping` quay lại hiển thị lưới sản phẩm trang chủ |
+| 9 | Xác thực | `test_login_nonexistent_email_shows_error` | `tests/ui/test_smoke.py` | `LoginPage`, `page` | Hiện `"Invalid email or password"` và URL vẫn ở `/auth/login` |
+| 10 | Xác thực | `test_login_empty_form_shows_required_errors` | `tests/ui/test_account_contact.py` | `LoginPage`, `page` | Hiện cả `"Email is required"` và `"Password is required"` |
+| 11 | Liên hệ, tài khoản | `test_empty_contact_form_shows_required_errors` | `tests/ui/test_smoke.py` | `ContactPage`, `page` | Hiện cả `"Subject is required"` và `"Message is required"` |
+| 12 | Liên hệ, tài khoản | `test_logged_in_account_page_shows_user_menu` *(dùng `logged_in_page`)* | `tests/ui/test_account_contact.py` | `AccountPage`, **`logged_in_page`** | Mở `/account` không cần đăng nhập lại; tiêu đề là `"My account"` và menu người dùng chứa `"QA Bot"` |
+
+### 6. Cách chạy và kết quả đã xác minh
+
+Chạy tại thư mục gốc repo (Windows PowerShell, môi trường ảo `.venv`):
+
+```powershell
+pytest --collect-only -q
+pytest -m api -v
+pytest tests/ui/test_network.py -v
+pytest -m smoke -v
+pytest -n 2 -v
+```
+
+Kết quả chạy thực tế ngày 11/12/2026 trên Windows 11, Python 3.12.10, pytest 9.2.0, Playwright 1.64.1, Chromium:
+
+```text
+pytest --collect-only -q          -> 26 tests collected (11 API, 2 route, 13 UI chức năng)
+pytest -m api -v                  -> 11 passed, 15 deselected in 40.57s
+pytest tests/ui/test_network.py -v -> 2 passed in 14.73s
+pytest -m smoke -v                -> 5 passed, 21 deselected in 13.74s
+pytest -n 2 -v                    -> 26 passed in 35.48s
+```
+
+### 7. Pull Request và GitHub Actions CI
+
+- Pull Request nửa đầu Sprint 2: [PR #3](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/3) (nhánh `sprint-2/api-route-data`, base tạm `sprint-1/smoke-tests` trong lúc chờ [PR #1](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/1) được merge vào `main`; [PR #2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) hiện thuộc Sprint 2B).
+- Workflow CI (`.github/workflows/ci.yml`) khởi chạy Toolshop Docker nội bộ và chạy toàn bộ suite trên 3 trình duyệt với `-n 2 --reruns 1`, tải lên artifact `report-chromium`, `report-firefox`, `report-webkit`.
+- Lượt Actions đã xác minh xanh cả 3 trình duyệt (`test (chromium)`, `test (firefox)`, `test (webkit)`): [Actions run #4](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48725349759).
+
+
+### 8. Bổ sung tương tác trước khi kết thúc Sprint 2
+
+`tests/ui/test_interactions.py` bổ sung hai tình huống:
+
+| Test | Các bước | Kết quả mong đợi |
+| --- | --- | --- |
+| `test_price_slider_max_20_shows_only_products_up_to_20` | Mở trang chủ; focus thanh trượt tối đa; bấm PageDown bốn lần, chờ từng phản hồi danh sách | Giá trị tối đa bằng 20; tên sản phẩm khớp phản hồi cuối; danh sách giá không rỗng và mọi giá trong khoảng (0, 20] |
+| `test_footer_github_link_opens_in_new_tab` | Mở trang chủ; bắt sự kiện trang mới khi bấm link GitHub ở footer | Tab mới mở đúng repo Toolshop; tab gốc giữ URL và danh sách sản phẩm |
+
+Locator và thao tác nằm trong `HomePage`; test giữ assertion. Không dùng chờ cố định.
+
+```powershell
+pytest tests/ui/test_interactions.py -v
+```
+
+Kết quả kiểm tra ngày 11/12/2026 trên Toolshop Docker PROD cục bộ, Chromium:
+
+```text
+pytest tests/ui/test_interactions.py -v --tracing retain-on-failure
+2 passed in 27.81s
+pytest -n 2 -q
+28 passed in 9.91s
+```
+
+Tổng hiện tại của nhánh nửa đầu Sprint 2 là 28 case (11 API, 2 route, 15 UI chức năng).
+
+
+---
+
 ## Báo cáo Sprint 2B: BDD và CI
 
 ### Mục tiêu và kịch bản
@@ -220,7 +352,7 @@ collected 6 items
 6 passed in 8.85s
 ```
 
-Bộ hiện tại gồm 4 smoke test Sprint 1 và 2 trường hợp BDD. Trên Toolshop PROD,
+Kết quả lịch sử trước tích hợp (commit 7aa110e) gồm 4 smoke test Sprint 1 và 2 trường hợp BDD. Trên Toolshop PROD,
 BDD đạt `2 passed in 59.74s`, toàn bộ đạt `6 passed in 22.91s` cùng ngày.
 
 ### GitHub Actions và bằng chứng
@@ -275,33 +407,23 @@ và [lượt CI ba trình duyệt xanh](https://github.com/letrungviet2005/tools
 Lệnh cục bộ `pytest tests/buoi3 -v` đạt `6 passed in 40.76s` trên PROD; workflow
 cá nhân chạy các bài đã hoàn thành `tests/buoi1 tests/buoi3`.
 
-### Bảo vệ main và các PR phụ thuộc
+### Tích hợp và thứ tự Pull Request
 
-`main` yêu cầu Pull Request, một approval của thành viên khác và ba status check
-thực tế: `test (chromium)`, `test (firefox)`, `test (webkit)`. Áp dụng cả quản trị
-viên; PR phải cập nhật theo nhánh đích, approval cũ bị hủy khi có thay đổi mới.
+Nhánh BDD đã tích hợp nhánh `sprint-2/api-route-data`: giữ smoke, API, route, data-driven và UI, thêm 2 case BDD. `pytest.ini` trỏ `tests/bdd/features`.
 
-[PR Sprint 1 #1](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/1)
-chưa merge. CI nền đã được bổ sung trên nhánh Sprint 1 để PR này có ba check hợp
-lệ. Nhánh `sprint-2/bdd-ci` dựa trên `sprint-1/smoke-tests` và PR BDD tạm nhắm
-nhánh này để tách diff. Sau khi PR #1 có approval hợp lệ và merge, chuyển đích PR
-BDD [#2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) sang `main`,
-kiểm tra lại diff và CI rồi mới review/merge. Không merge PR BDD
-vào nhánh Sprint 1. CI trên `main` và ảnh xanh trên `main` chỉ được xác nhận sau
-khi merge; nếu cần cập nhật ảnh, dùng PR README riêng.
+Thứ tự nghiệm thu: [#1](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/1) → [#3](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/3) → [#2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) → [#4](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/4).
+Các base trung gian chỉ để tách diff; không merge PR vào nhánh trung gian. Sau khi PR trước merge vào main, đổi base PR kế tiếp về main, kiểm tra lại diff, CI và approval.
 
-### Kiểm tra nửa đầu Sprint 2
+`main` giữ yêu cầu một approval và ba check `test (chromium)`, `test (firefox)`, `test (webkit)`; approval cũ bị hủy khi push mới. CI và ảnh trên main còn chờ merge thực tế.
 
-Đối chiếu `docs/sprint-2.md` của repo lớp và các nhánh/PR hiện có ngày 11/12/2026:
 
-| Yêu cầu | Trạng thái đã xác minh |
-| --- | --- |
-| Ít nhất 5 test API, gồm JSON/4xx/token/POST+GET | Chưa có `tests/api/` trong repo nhóm |
-| 2 test route | Chưa có test chặn ảnh/giả lập phản hồi |
-| 2 test parametrize, một đọc JSON/CSV | Chưa có test dữ liệu này hoặc `data/search_keywords.json` trong repo nhóm |
-| 2 scope fixture và ít nhất 3 marker | Đã có session/function và marker smoke/ui/api/bdd cùng các marker khác |
-| Đăng nhập một lần bằng storage_state, dùng lại trong UI test | Fixture đã có; chưa có test nhóm sử dụng `logged_in_page` |
-| 12 test UI phủ đủ 6 nhóm chức năng | Hiện 4 smoke + 2 trường hợp BDD; chưa đủ 12, chưa có test bộ lọc |
-| PR nửa đầu Sprint 2 có review và merge | Chưa có PR triển khai API/route/UI bổ sung trên GitHub |
+Kết quả sau tích hợp ngày 11/12/2026, Toolshop Docker PROD cục bộ, Chromium:
 
-Sprint 2B không thay thế các phần còn thiếu của nửa đầu Sprint 2.
+```text
+pytest tests/bdd -v
+2 passed in 2.56s
+pytest -n 2 -q
+30 passed in 11.54s
+```
+
+Suite gồm 11 API, 2 route, 15 UI chức năng và 2 case BDD; pytest thu thập mỗi dòng Examples thành một case.

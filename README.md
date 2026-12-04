@@ -286,3 +286,144 @@ pytest -n 2 -q
 ```
 
 Tổng hiện tại của nhánh nửa đầu Sprint 2 là 28 case (11 API, 2 route, 15 UI chức năng).
+
+
+---
+
+## Báo cáo Sprint 2B: BDD và CI
+
+### Mục tiêu và kịch bản
+
+Luồng nghiệp vụ: tìm sản phẩm → chọn số lượng → thêm vào giỏ → kiểm tra sản phẩm,
+số lượng, tiền dòng và tổng giỏ. Feature nằm tại `tests/bdd/features/cart.feature`;
+step definition tại `tests/bdd/test_cart.py`, dùng lại `HomePage`, `ProductPage`,
+`CartPage`. Locator vẫn chỉ nằm trong `pages/`.
+
+`Scenario Outline` chạy một lần cho mỗi dòng `Examples`; `<keyword>`, `<product>`,
+`<quantity>` được thay bằng dữ liệu dưới đây. `target_fixture` truyền trang sản
+phẩm, đơn giá và trang giỏ hàng giữa các bước.
+
+| keyword | product | quantity | Kiểm tra chính |
+| --- | --- | --- | --- |
+| pliers | Combination Pliers | 1 | Đúng sản phẩm, số lượng 1; tiền dòng = đơn giá × 1; tổng = tổng tiền dòng |
+| hammer | Claw Hammer | 3 | Đúng sản phẩm, số lượng 3; tiền dòng = đơn giá × 3; tổng = tổng tiền dòng |
+
+Ngoài ra kiểm tra caption tìm kiếm, tên sản phẩm trước khi thêm và badge đúng số
+lượng trước khi mở giỏ. Tiền được so bằng `pytest.approx` để xử lý sai số số thực.
+`pytest.ini` dùng `bdd_features_base_dir = tests/bdd/features`.
+
+### Toolshop cục bộ và lệnh chạy
+
+Cần Docker Desktop chạy Linux containers. Thư mục `toolshop/` gồm
+`docker-compose.yml`, `nginx.conf`, `start.sh`, dùng image Testsmith `sprint5:2.5`.
+Chạy bằng Git Bash trên Windows hoặc Bash trên Linux/macOS:
+
+```bash
+bash toolshop/start.sh
+```
+
+Script dựng các container, chờ MariaDB, nạp lại dữ liệu seed và chờ UI/API sẵn
+sàng. Chỉ dùng môi trường này cho kiểm thử nội bộ. Nạp seed sẽ đặt lại dữ liệu
+trong các container Toolshop của dự án.
+
+Trong PowerShell, sau khi bật `.venv`, đặt URL cục bộ rồi chạy:
+
+```powershell
+$env:BASE_URL = 'http://localhost:4200'
+$env:API_URL = 'http://localhost:8091'
+$env:ROUTE_PREFIX = ''
+pytest tests/bdd --collect-only -q
+pytest tests/bdd -v
+pytest
+```
+
+Kết quả thực tế ngày 11/12/2026, Windows, Python 3.12.10, Chromium, Toolshop Docker
+cục bộ; lượt BDD bật thêm `--tracing on --html=report-bdd.html --self-contained-html`:
+
+```text
+pytest tests/bdd --collect-only -q
+2 tests collected in 0.07s
+
+pytest tests/bdd -v --tracing on --html=report-bdd.html --self-contained-html
+2 passed in 11.51s
+
+pytest
+collected 6 items
+6 passed in 8.85s
+```
+
+Kết quả lịch sử trước tích hợp (commit 7aa110e) gồm 4 smoke test Sprint 1 và 2 trường hợp BDD. Trên Toolshop PROD,
+BDD đạt `2 passed in 59.74s`, toàn bộ đạt `6 passed in 22.91s` cùng ngày.
+
+### GitHub Actions và bằng chứng
+
+[![CI](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml)
+
+[![CI nhánh Sprint 2B](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=sprint-2%2Fbdd-ci)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions?query=branch%3Asprint-2%2Fbdd-ci)
+
+Badge theo dõi `main`; khi PR còn chờ merge, xem lượt chạy trên PR để biết kết quả
+của mã nguồn mới. Không dùng badge `main` để kết luận CI trên PR.
+Badge đầu hiện `no status` vì workflow chưa vào `main`; badge thứ hai theo dõi
+nhánh Sprint 2B. Sau khi merge, đối chiếu lượt chạy mới trên `main`.
+
+Workflow `.github/workflows/ci.yml` có 3 trigger: push vào `main`, `pull_request`,
+`workflow_dispatch`. Ma trận chạy trên `ubuntu-latest` với Chromium, Firefox,
+WebKit; `fail-fast: false`, giới hạn 25 phút mỗi job. CI dựng Toolshop riêng, nạp
+seed, chờ dịch vụ và dùng `BASE_URL=http://localhost:4200`,
+`API_URL=http://localhost:8091`. Nhánh Sprint 2B chạy toàn bộ `pytest`, không lọc
+`-m smoke`; dùng 2 worker và tối đa 1 lần chạy lại theo mẫu lớp.
+
+Mỗi job luôn upload artifact riêng `report-chromium`, `report-firefox`,
+`report-webkit`, giữ 7 ngày. Artifact chứa `report.html` tự chứa và
+`test-results/` (trace, screenshot khi lỗi). Tải tại Actions → lượt chạy →
+Artifacts, giải nén ngoài repo, mở `report.html`; mở trace bằng:
+
+```powershell
+playwright show-trace <thu-muc-da-giai-nen>/test-results/<ten-test>/trace.zip
+```
+
+Có thể tạo trace minh họa cục bộ bằng `pytest tests/bdd -v --tracing on`.
+Không commit `.env`, `.venv/`, `test-results/` hay `report*.html`.
+
+Lượt [CI của PR Sprint 2B #2](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48720905078)
+đã xanh cả ba job; đã tải và đọc từng artifact, mỗi báo cáo HTML có 6 test pass.
+Do tất cả test đều pass, các artifact của lượt này chỉ có `report.html`;
+`retain-on-failure` không giữ trace của test xanh.
+
+![CI xanh trên PR Sprint 2B, đủ Chromium Firefox WebKit](docs/images/ci-pr-green.png)
+
+Ảnh trên chụp lượt `48720905078`, commit `ee60e18`, nhánh `sprint-2/bdd-ci`, sự kiện
+`pull_request`; đây là CI trên PR, chưa phải CI trên `main`.
+
+![Trace Viewer mở trace BDD giỏ hàng cục bộ](docs/images/trace-viewer.png)
+
+Ảnh Trace Viewer lấy từ lượt cục bộ `pytest tests/bdd -v --tracing on` đã đạt
+`2 passed in 11.51s`, Toolshop Docker. Kịch bản `hammer / Claw Hammer / 3` hiển
+thị các thao tác và giỏ hàng: đơn giá `$11.48`, tiền dòng và tổng `$34.44`.
+Đây là trace test pass được bật để minh họa, không phải trace lỗi CI.
+
+Bài cá nhân buổi 3 đã có [PR #1](https://github.com/letrungviet2005/toolshop-practice/pull/1)
+và [lượt CI ba trình duyệt xanh](https://github.com/letrungviet2005/toolshop-practice/actions/runs/48720425115).
+Lệnh cục bộ `pytest tests/buoi3 -v` đạt `6 passed in 40.76s` trên PROD; workflow
+cá nhân chạy các bài đã hoàn thành `tests/buoi1 tests/buoi3`.
+
+### Tích hợp và thứ tự Pull Request
+
+Nhánh BDD đã tích hợp nhánh `sprint-2/api-route-data`: giữ smoke, API, route, data-driven và UI, thêm 2 case BDD. `pytest.ini` trỏ `tests/bdd/features`.
+
+Thứ tự nghiệm thu: [#1](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/1) → [#3](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/3) → [#2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) → [#4](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/4).
+Các base trung gian chỉ để tách diff; không merge PR vào nhánh trung gian. Sau khi PR trước merge vào main, đổi base PR kế tiếp về main, kiểm tra lại diff, CI và approval.
+
+`main` giữ yêu cầu một approval và ba check `test (chromium)`, `test (firefox)`, `test (webkit)`; approval cũ bị hủy khi push mới. CI và ảnh trên main còn chờ merge thực tế.
+
+
+Kết quả sau tích hợp ngày 11/12/2026, Toolshop Docker PROD cục bộ, Chromium:
+
+```text
+pytest tests/bdd -v
+2 passed in 2.56s
+pytest -n 2 -q
+30 passed in 11.54s
+```
+
+Suite gồm 11 API, 2 route, 15 UI chức năng và 2 case BDD; pytest thu thập mỗi dòng Examples thành một case.

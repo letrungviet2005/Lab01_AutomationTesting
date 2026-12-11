@@ -141,3 +141,24 @@ Các lỗi BUG-001, BUG-002, BUG-004, BUG-005, BUG-006 vẫn được test tươ
 - Test mở tab mới pass trên BUGGY. Không sửa assertion hoặc bỏ test để làm job BUGGY xanh.
 
 Tải artifact `report-buggy` của lượt trên để xem HTML, screenshot và trace theo node ID. Kết quả này bổ sung cho baseline 29 case; số case khác nhau do đã tích hợp BDD và hai tương tác UI.
+
+
+## Minh chứng hiện hành cho bản FINAL
+
+[CI 48807007186](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48807007186),
+commit `525c083`, ngày 11/12/2026, đã được đọc từng HTML artifact: PROD mỗi trình duyệt 33 Passed,
+BUGGY 13 Failed / 19 Passed / 1 Error, có 14 trace và 12 screenshot. Cây mã commit merge `f1735cb`
+giống hệt `525c083`. Các lượt CI nêu trước đó được giữ làm bằng chứng lịch sử của từng mốc.
+
+Bảng đối chiếu dưới đây giữ **5 nguyên nhân độc lập**, không cộng theo số case:
+
+| Lỗi | Test PROD/BUGGY được đối chiếu | Bằng chứng |
+| --- | --- | --- |
+| BUG-001 | test_add_three_claw_hammers_updates_cart_badge | screenshots/BUG-001.png; trace node tương ứng trong report-buggy |
+| BUG-002 | test_cart_line_price_equals_unit_price_times_quantity và hai Examples BDD | screenshots/BUG-002.png; 3 trace cùng nguyên nhân tiền dòng bằng 0 |
+| BUG-004 | test_login_empty_form_shows_required_errors | screenshots/BUG-004.png; trace node tương ứng |
+| BUG-005 | test_search_api_returns_only_matching_names[wrench] | Log AssertionError chứa bốn tên sản phẩm; trace API trong report-buggy |
+| BUG-006 | test_header_displays_contact_and_search_labels | screenshots/BUG-006.png; trace node tương ứng |
+
+Tất cả test trên pass ở PROD và fail ở BUGGY trong cùng lượt CI. BUG-003 và ứng viên slider
+vẫn ngoài tổng; chưa xác minh thành viên khác đã tái hiện thủ công năm lỗi.

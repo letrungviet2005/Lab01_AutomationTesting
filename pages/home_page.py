@@ -50,6 +50,13 @@ class HomePage(BasePage):
         self.sort_select.select_option(value)
         return self
 
+    def filter_by_category(self, name: str):
+        """Check a category filter checkbox and wait for the filtered product list."""
+        checkbox = self.page.get_by_label(re.compile(rf"^\s*{re.escape(name)}\s*$"))
+        with self.page.expect_response(lambda r: PRODUCT_LIST.search(r.url) is not None):
+            checkbox.check()
+        return self
+
     def product_card(self, name: str):
         # Exact name match: "Pliers" must not match "Combination Pliers".
         return self.product_names.filter(has_text=re.compile(rf"^\s*{re.escape(name)}\s*$"))

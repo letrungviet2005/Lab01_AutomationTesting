@@ -227,8 +227,12 @@ BDD đạt `2 passed in 59.74s`, toàn bộ đạt `6 passed in 22.91s` cùng ng
 
 [![CI](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml)
 
+[![CI nhánh Sprint 2B](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=sprint-2%2Fbdd-ci)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions?query=branch%3Asprint-2%2Fbdd-ci)
+
 Badge theo dõi `main`; khi PR còn chờ merge, xem lượt chạy trên PR để biết kết quả
 của mã nguồn mới. Không dùng badge `main` để kết luận CI trên PR.
+Badge đầu hiện `no status` vì workflow chưa vào `main`; badge thứ hai theo dõi
+nhánh Sprint 2B. Sau khi merge, đối chiếu lượt chạy mới trên `main`.
 
 Workflow `.github/workflows/ci.yml` có 3 trigger: push vào `main`, `pull_request`,
 `workflow_dispatch`. Ma trận chạy trên `ubuntu-latest` với Chromium, Firefox,
@@ -249,6 +253,28 @@ playwright show-trace <thu-muc-da-giai-nen>/test-results/<ten-test>/trace.zip
 Có thể tạo trace minh họa cục bộ bằng `pytest tests/bdd -v --tracing on`.
 Không commit `.env`, `.venv/`, `test-results/` hay `report*.html`.
 
+Lượt [CI của PR Sprint 2B #2](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48720905078)
+đã xanh cả ba job; đã tải và đọc từng artifact, mỗi báo cáo HTML có 6 test pass.
+Do tất cả test đều pass, các artifact của lượt này chỉ có `report.html`;
+`retain-on-failure` không giữ trace của test xanh.
+
+![CI xanh trên PR Sprint 2B, đủ Chromium Firefox WebKit](docs/images/ci-pr-green.png)
+
+Ảnh trên chụp lượt `48720905078`, commit `ee60e18`, nhánh `sprint-2/bdd-ci`, sự kiện
+`pull_request`; đây là CI trên PR, chưa phải CI trên `main`.
+
+![Trace Viewer mở trace BDD giỏ hàng cục bộ](docs/images/trace-viewer.png)
+
+Ảnh Trace Viewer lấy từ lượt cục bộ `pytest tests/bdd -v --tracing on` đã đạt
+`2 passed in 11.51s`, Toolshop Docker. Kịch bản `hammer / Claw Hammer / 3` hiển
+thị các thao tác và giỏ hàng: đơn giá `$11.48`, tiền dòng và tổng `$34.44`.
+Đây là trace test pass được bật để minh họa, không phải trace lỗi CI.
+
+Bài cá nhân buổi 3 đã có [PR #1](https://github.com/letrungviet2005/toolshop-practice/pull/1)
+và [lượt CI ba trình duyệt xanh](https://github.com/letrungviet2005/toolshop-practice/actions/runs/48720425115).
+Lệnh cục bộ `pytest tests/buoi3 -v` đạt `6 passed in 40.76s` trên PROD; workflow
+cá nhân chạy các bài đã hoàn thành `tests/buoi1 tests/buoi3`.
+
 ### Bảo vệ main và các PR phụ thuộc
 
 `main` yêu cầu Pull Request, một approval của thành viên khác và ba status check
@@ -259,7 +285,8 @@ viên; PR phải cập nhật theo nhánh đích, approval cũ bị hủy khi c�
 chưa merge. CI nền đã được bổ sung trên nhánh Sprint 1 để PR này có ba check hợp
 lệ. Nhánh `sprint-2/bdd-ci` dựa trên `sprint-1/smoke-tests` và PR BDD tạm nhắm
 nhánh này để tách diff. Sau khi PR #1 có approval hợp lệ và merge, chuyển đích PR
-BDD sang `main`, kiểm tra lại diff và CI rồi mới review/merge. Không merge PR BDD
+BDD [#2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) sang `main`,
+kiểm tra lại diff và CI rồi mới review/merge. Không merge PR BDD
 vào nhánh Sprint 1. CI trên `main` và ảnh xanh trên `main` chỉ được xác nhận sau
 khi merge; nếu cần cập nhật ảnh, dùng PR README riêng.
 

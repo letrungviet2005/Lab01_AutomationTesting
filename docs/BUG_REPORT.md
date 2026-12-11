@@ -119,3 +119,25 @@ Lượt CI [48731604539](https://github.com/letrungviet2005/Lab01_AutomationTest
 - Năm lỗi đủ cơ sở tương ứng ngưỡng từ 5 lỗi trong rubric (1,5 điểm); việc tái hiện thủ công bởi thành viên khác còn chờ xác nhận.
 
 Kết quả trên là baseline trước tích hợp BDD và hai tương tác UI; không dùng số 29 để mô tả suite tích hợp mới.
+
+
+## Đối chiếu suite tích hợp 33 case
+
+Lượt [48802339933](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48802339933), commit `6bc5deb`, ngày 11/12/2026:
+
+| Môi trường / artifact | Kết quả đọc từ HTML |
+| --- | --- |
+| PROD / report-chromium | 33 Passed |
+| PROD / report-firefox | 33 Passed |
+| PROD / report-webkit | 33 Passed |
+| BUGGY / report-buggy | 13 Failed, 19 Passed, 1 Error; 14 trace và 12 screenshot |
+
+Các lỗi BUG-001, BUG-002, BUG-004, BUG-005, BUG-006 vẫn được test tương ứng phát hiện. Tổng lỗi được giữ ở **5**, không cộng theo số test đỏ.
+
+- Hai Examples BDD cùng đỏ vì tiền dòng bằng 0 (`0.0` so với `14.15` và `34.44`): cùng nguyên nhân BUG-002, không tính thêm lỗi.
+- Hai ca kiểm trạng thái rỗng vẫn không tính BUG-003, theo phân tích snapshot và giả định chuỗi/locator ở phần trên.
+- API giỏ hàng không tồn tại, phiên đăng nhập không khôi phục, locator Continue Shopping và hành vi form upload cũ vẫn thuộc phần khác môi trường/chưa đủ cơ sở đã phân loại.
+- Test thanh trượt mới: giá trị max đạt 20 và danh sách khớp phản hồi, nhưng có giá `48.41` nên assertion giới hạn giá thất bại. Giữ là ứng viên cần thành viên tái hiện, chưa đưa vào danh sách 5 lỗi đã báo cáo.
+- Test mở tab mới pass trên BUGGY. Không sửa assertion hoặc bỏ test để làm job BUGGY xanh.
+
+Tải artifact `report-buggy` của lượt trên để xem HTML, screenshot và trace theo node ID. Kết quả này bổ sung cho baseline 29 case; số case khác nhau do đã tích hợp BDD và hai tương tác UI.

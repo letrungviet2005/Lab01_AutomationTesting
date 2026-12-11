@@ -560,3 +560,13 @@ Bốn smoke UI gốc giữ nguyên; case smoke thứ năm là API /status. HTML 
 - PR #1 → #3 → #2 → #4; tất cả chưa merge và chưa có approval tại thời điểm cập nhật. Yêu cầu review PR #1 đã gửi tới `DinhDuong1610`.
 - `main` bắt buộc PR, một approval và ba check `test (chromium)`, `test (firefox)`, `test (webkit)`; job BUGGY không bắt buộc.
 - Chưa có Actions trên main. Hai ảnh hiện tại là minh chứng PR BDD và trace cục bộ; chỉ bổ sung ảnh main sau lượt chạy thật, qua PR tiếp theo.
+
+
+### CI của bản tích hợp đã xác minh
+
+Lượt [48802339933](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48802339933), commit `6bc5deb`, nhánh `sprint-3/buggy-ci`, sự kiện pull_request ngày 11/12/2026:
+
+- Ba job `test (chromium)`, `test (firefox)`, `test (webkit)` xanh; từng HTML artifact có **33 Passed**.
+- Job BUGGY đỏ theo cấu hình dự kiến: **13 Failed, 19 Passed, 1 Error**; artifact có 14 trace và 12 screenshot. Hai case BDD đỏ trùng BUG-002; lỗi slider mới để chờ tái hiện, không cộng vào năm lỗi trong báo cáo.
+- Workflow tổng thể thành công do BUGGY có `continue-on-error: true`; đây là CI trên PR, chưa phải trên main.
+- Bản ghi này trỏ tới đúng commit đã chạy. Kết quả commit tài liệu tiếp theo xem tại [Actions của nhánh Sprint 3](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions?query=branch%3Asprint-3%2Fbuggy-ci).

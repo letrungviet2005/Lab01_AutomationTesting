@@ -3,13 +3,12 @@
 Một lỗi chỉ được tính khi: chạy **xanh trên PROD**, **đỏ trên BUGGY**, sai hành vi nghiệp vụ (không do khác dữ liệu, khác môi trường hay test viết sai), có bằng chứng kèm theo và mô tả rõ kỳ vọng so với thực tế. Nhiều test đỏ do cùng một nguyên nhân nghiệp vụ được gộp thành 1 lỗi.
 
 - **Lượt chạy đối chiếu cục bộ**: `BASE_URL=https://with-bugs.practicesoftwaretesting.com API_URL=https://api-with-bugs.practicesoftwaretesting.com ROUTE_PREFIX=/# pytest -n 2 -v --screenshot only-on-failure --tracing retain-on-failure`, ngày `2026-12-11`, nhánh `sprint-3/buggy-ci` (`10 failed, 18 passed, 1 error` trên BUGGY; toàn bộ `29 passed` trên PROD).
-- **Tổng số lỗi nghiệp vụ độc lập đã xác minh**: **6 lỗi** (`BUG-001` đến `BUG-006`).
+- **Tổng số lỗi có cơ sở sau audit**: **5 lỗi** (`BUG-001`, `BUG-002`, `BUG-004`, `BUG-005`, `BUG-006`). `BUG-003` không tính; xem phân loại bên dưới.
 
 | Mã lỗi | Chức năng | Tiêu đề | Mức độ | Test phát hiện |
 | --- | --- | --- | --- | --- |
 | BUG-001 | Chi tiết sản phẩm / Thêm vào giỏ | Thông báo thêm vào giỏ hiện lỗi `"Oeps, something went wrong."` thay vì xác nhận thành công | High | `tests/ui/test_smoke.py::test_add_three_claw_hammers_updates_cart_badge` |
 | BUG-002 | Giỏ hàng | Thành tiền dòng sản phẩm trong giỏ hiển thị `$0.00` thay vì `đơn giá × số lượng` | Critical | `tests/ui/test_cart_ui.py::test_cart_line_price_equals_unit_price_times_quantity` |
-| BUG-003 | Tìm kiếm / Danh sách rỗng | Không hiển thị thông báo `"There are no products found."` khi không có sản phẩm phù hợp | Medium | `tests/ui/test_catalog.py::test_search_unknown_keyword_shows_no_results_message` |
 | BUG-004 | Đăng nhập | Gửi form đăng nhập trống không hiện lỗi bắt buộc từng ô mà hiện `"Invalid email or password"` | High | `tests/ui/test_account_contact.py::test_login_empty_form_shows_required_errors` |
 | BUG-005 | API tìm kiếm sản phẩm | `GET /products/search?q=wrench` trả về cả các sản phẩm không phải cờ lê | High | `tests/api/test_products_api.py::test_search_api_returns_only_matching_names[wrench]` |
 | BUG-006 | Thanh điều hướng & Tìm kiếm | Nhãn nút/menu bị sai chính tả: `"Contakt"` thay vì `"Contact"` và `"Serch"` thay vì `"Search"` | Low | `tests/ui/test_catalog.py::test_header_displays_contact_and_search_labels` |
@@ -47,23 +46,6 @@ Một lỗi chỉ được tính khi: chạy **xanh trên PROD**, **đỏ trên 
 - **Test phát hiện:** `tests/ui/test_cart_ui.py::test_cart_line_price_equals_unit_price_times_quantity`
 - **Đối chiếu PROD / BUGGY:** PROD: `PASSED` (`[28.3]`) | BUGGY: `FAILED` (`assert [0.0] == [28.3 ± 2.8e-05]`).
 - **Bằng chứng:** ![BUG-002 - Thành tiền dòng hiển thị $0.00](screenshots/BUG-002.png) — trace đầy đủ trong artifact `report-buggy`.
-
----
-
-## BUG-003 - Không hiển thị thông báo "There are no products found." khi danh sách sản phẩm rỗng
-
-- **Chức năng:** Tìm kiếm sản phẩm / Trạng thái lưới rỗng
-- **Môi trường:** `https://with-bugs.practicesoftwaretesting.com` (xanh trên PROD `https://practicesoftwaretesting.com`)
-- **Các bước tái hiện:**
-  1. Mở trang chủ `https://with-bugs.practicesoftwaretesting.com/#/`.
-  2. Nhập từ khóa không tồn tại `zzz-no-such-tool` vào ô tìm kiếm và bấm nút tìm kiếm.
-  3. Quan sát khu vực lưới sản phẩm.
-- **Kết quả mong đợi:** Hiển thị thông báo `There are no products found.` (`data-test="no-results"`) cùng 0 thẻ sản phẩm.
-- **Kết quả thực tế:** Phần tử `data-test="no-results"` không xuất hiện trên trang; khu vực lưới chỉ trống mà không có thông báo `There are no products found.`.
-- **Test phát hiện:** `tests/ui/test_catalog.py::test_search_unknown_keyword_shows_no_results_message`
-- **Đối chiếu PROD / BUGGY:** PROD: `PASSED` | BUGGY: `FAILED` (`get_by_test_id("no-results")` not found).
-- **Bằng chứng:** ![BUG-003 - Thiếu thông báo no-results khi tìm không ra sản phẩm](screenshots/BUG-003.png) — trace đầy đủ trong artifact `report-buggy`.
-- **Ghi chú gộp lỗi:** Test `tests/ui/test_network.py::test_home_with_empty_product_list_shows_no_results` cũng đỏ vì cùng nguyên nhân thiếu phần tử `no-results` khi danh sách rỗng, nên được gộp chung vào `BUG-003` (chỉ tính 1 lỗi).
 
 ---
 
@@ -115,12 +97,25 @@ Một lỗi chỉ được tính khi: chạy **xanh trên PROD**, **đỏ trên 
 
 ## Không tính (Phân loại các test đỏ không phải lỗi nghiệp vụ độc lập)
 
-Theo mục 4.3 bài đọc buổi 4 và hướng dẫn Sprint 3, các test đỏ dưới đây đã được kiểm tra log và **không tính** vào tổng số 6 lỗi nghiệp vụ:
+Theo mục 4.3 bài đọc buổi 4 và hướng dẫn Sprint 3, các test đỏ dưới đây đã được kiểm tra log và **không tính** vào tổng số 5 lỗi có cơ sở:
 
 | Node ID | Trạng thái BUGGY | Phân loại | Lý do loại trừ |
 | --- | --- | --- | --- |
-| `tests/ui/test_network.py::test_home_with_empty_product_list_shows_no_results` | FAILED | Trùng nguyên nhân (`BUG-003`) | Cùng nguyên nhân thiếu phần tử `no-results` khi lưới sản phẩm rỗng; đã gộp vào `BUG-003` |
+| `tests/ui/test_catalog.py::test_search_unknown_keyword_shows_no_results_message` | FAILED | Không tính BUG-003: khác thông báo/locator | Snapshot CI vẫn có `0 products found for 'zzz-no-such-tool'`; không đủ cơ sở nói thiếu thông báo nghiệp vụ. Test đang đòi đúng `data-test=no-results` và chuỗi của PROD |
+| `tests/ui/test_network.py::test_home_with_empty_product_list_shows_no_results` | FAILED | Không tính: cùng giả định về thông báo/locator | Chưa chứng minh lỗi nghiệp vụ độc lập; không cộng vào số lỗi |
 | `tests/api/test_carts_api.py::test_cart_add_product_quantity_two_is_stored` | ERROR | Khác môi trường | Bản BUGGY (`sprint5-with-bugs`) lưu giỏ hàng ở `sessionStorage`, không có endpoint `POST /carts` (trả HTTP 404) |
 | `tests/ui/test_account_contact.py::test_logged_in_account_page_shows_user_menu` | FAILED | Khác môi trường | Bản BUGGY lưu token đăng nhập ở `sessionStorage` thay vì `localStorage`, nên `storage_state` không khôi phục phiên đăng nhập |
 | `tests/ui/test_cart_ui.py::test_cart_continue_shopping_returns_to_home` | FAILED | Khác môi trường | Trang giỏ hàng bản BUGGY không gắn thuộc tính `data-test="continue-shopping"` như bản PROD |
 | `tests/ui/test_contact_ai.py::test_contact_non_empty_attachment_shows_error` | FAILED | Khác môi trường / hành vi form cũ | Form liên hệ bản BUGGY báo `Subject is required` dù đã chọn `webmaster` trước khi kiểm tra tệp đính kèm; cần xác minh thêm trước khi tính thành lỗi riêng |
+
+
+## Bằng chứng CI và phạm vi xác minh
+
+Lượt CI [48731604539](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48731604539), commit `85e3904`, ngày 11/12/2026:
+- Ba artifact PROD `report-chromium`, `report-firefox`, `report-webkit`: mỗi báo cáo 29 Passed.
+- `report-buggy`: 10 Failed, 18 Passed, 1 Error; 11 trace và 9 screenshot.
+- BUG-005 có log phản hồi và `test-results/tests-api-test-products-api-py-test-search-api-returns-only-matching-names-wrench/trace.zip` trong artifact.
+- BUG-003 được loại sau khi đọc toàn bộ snapshot; giữ mã để truy vết lịch sử, không đánh số lại các lỗi còn lại.
+- Năm lỗi đủ cơ sở tương ứng ngưỡng từ 5 lỗi trong rubric (1,5 điểm); việc tái hiện thủ công bởi thành viên khác còn chờ xác nhận.
+
+Kết quả trên là baseline trước tích hợp BDD và hai tương tác UI; không dùng số 29 để mô tả suite tích hợp mới.

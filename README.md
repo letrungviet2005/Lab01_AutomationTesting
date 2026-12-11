@@ -1,13 +1,13 @@
 # Toolshop Automation Testing
 
-[![CI](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml)
+[![CI](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml)
 
 Dự án kiểm thử tự động cho ứng dụng web và API **Toolshop** (Practice Software Testing)
 sử dụng Python 3.12, pytest và Playwright, áp dụng Page Object Model (POM), kiểm thử API,
 chặn/giả lập mạng (`page.route()`), data-driven (`parametrize`), CI đa trình duyệt
 (Chromium, Firefox, WebKit) và chạy hồi quy tự động trên bản BUGGY để phát hiện lỗi nghiệp vụ.
 
-- **Báo cáo lỗi BUGGY (6 lỗi độc lập)**: [docs/BUG_REPORT.md](docs/BUG_REPORT.md)
+- **Báo cáo lỗi BUGGY (5 lỗi đủ cơ sở)**: [docs/BUG_REPORT.md](docs/BUG_REPORT.md)
 
 ## Phân công công việc
 
@@ -15,7 +15,7 @@ chặn/giả lập mạng (`page.route()`), data-driven (`parametrize`), CI đa 
 | --- | --- | --- | --- |
 | `letrungviet2005` | Chủ repo / QA Lead | Khởi tạo khung POM, smoke test Sprint 1, bộ API/route/UI Sprint 2, job BUGGY trong CI, báo cáo lỗi `docs/BUG_REPORT.md`, quy trình 2 commit AI và hoàn thiện README | Đã triển khai & mở PR |
 | `meomeohuhu` | Thành viên (Write) | Review PR, kiểm tra quy ước POM/assertion, xác nhận tái hiện lỗi thủ công và chuẩn bị vấn đáp | Lời mời Write đang Pending |
-| `DinhDuong1610` | Thành viên (Write) | Review PR, kiểm tra kết quả CI/artifact và chuẩn bị vấn đáp | Lời mời Write đang Pending |
+| `DinhDuong1610` | Collaborator (Write) | Review PR, kiểm tra kết quả CI/artifact và chuẩn bị vấn đáp | Quyền Write xác minh ngày 11/12/2026; chưa có review |
 
 ## Báo cáo Sprint 1
 
@@ -31,7 +31,7 @@ Trạng thái được kiểm tra qua GitHub ngày 11/12/2026:
 | --- | --- | --- |
 | `letrungviet2005` | Chủ repo, quản trị | Có quyền quản trị repo |
 | `meomeohuhu` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
-| `DinhDuong1610` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
+| `DinhDuong1610` | Collaborator, Write | Đã chấp nhận lời mời; quyền Write được xác minh ngày 11/12/2026 |
 
 Repo nhóm: [Lab01_AutomationTesting](https://github.com/letrungviet2005/Lab01_AutomationTesting),
 chế độ Public. Kiểm tra lời mời tại [Settings → Collaborators](https://github.com/letrungviet2005/Lab01_AutomationTesting/settings/access).
@@ -279,6 +279,176 @@ pytest -n 2 -v                    -> 26 passed in 35.48s
 
 ---
 
+### 8. Bổ sung tương tác trước khi kết thúc Sprint 2
+
+`tests/ui/test_interactions.py` bổ sung hai tình huống:
+
+| Test | Các bước | Kết quả mong đợi |
+| --- | --- | --- |
+| `test_price_slider_max_20_shows_only_products_up_to_20` | Mở trang chủ; focus thanh trượt tối đa; bấm PageDown bốn lần, chờ từng phản hồi danh sách | Giá trị tối đa bằng 20; tên sản phẩm khớp phản hồi cuối; danh sách giá không rỗng và mọi giá trong khoảng (0, 20] |
+| `test_footer_github_link_opens_in_new_tab` | Mở trang chủ; bắt sự kiện trang mới khi bấm link GitHub ở footer | Tab mới mở đúng repo Toolshop; tab gốc giữ URL và danh sách sản phẩm |
+
+Locator và thao tác nằm trong `HomePage`; test giữ assertion. Không dùng chờ cố định.
+
+```powershell
+pytest tests/ui/test_interactions.py -v
+```
+
+Kết quả kiểm tra ngày 11/12/2026 trên Toolshop Docker PROD cục bộ, Chromium:
+
+```text
+pytest tests/ui/test_interactions.py -v --tracing retain-on-failure
+2 passed in 27.81s
+pytest -n 2 -q
+28 passed in 9.91s
+```
+
+Tổng hiện tại của nhánh nửa đầu Sprint 2 là 28 case (11 API, 2 route, 15 UI chức năng).
+
+
+---
+
+## Báo cáo Sprint 2B: BDD và CI
+
+### Mục tiêu và kịch bản
+
+Luồng nghiệp vụ: tìm sản phẩm → chọn số lượng → thêm vào giỏ → kiểm tra sản phẩm,
+số lượng, tiền dòng và tổng giỏ. Feature nằm tại `tests/bdd/features/cart.feature`;
+step definition tại `tests/bdd/test_cart.py`, dùng lại `HomePage`, `ProductPage`,
+`CartPage`. Locator vẫn chỉ nằm trong `pages/`.
+
+`Scenario Outline` chạy một lần cho mỗi dòng `Examples`; `<keyword>`, `<product>`,
+`<quantity>` được thay bằng dữ liệu dưới đây. `target_fixture` truyền trang sản
+phẩm, đơn giá và trang giỏ hàng giữa các bước.
+
+| keyword | product | quantity | Kiểm tra chính |
+| --- | --- | --- | --- |
+| pliers | Combination Pliers | 1 | Đúng sản phẩm, số lượng 1; tiền dòng = đơn giá × 1; tổng = tổng tiền dòng |
+| hammer | Claw Hammer | 3 | Đúng sản phẩm, số lượng 3; tiền dòng = đơn giá × 3; tổng = tổng tiền dòng |
+
+Ngoài ra kiểm tra caption tìm kiếm, tên sản phẩm trước khi thêm và badge đúng số
+lượng trước khi mở giỏ. Tiền được so bằng `pytest.approx` để xử lý sai số số thực.
+`pytest.ini` dùng `bdd_features_base_dir = tests/bdd/features`.
+
+### Toolshop cục bộ và lệnh chạy
+
+Cần Docker Desktop chạy Linux containers. Thư mục `toolshop/` gồm
+`docker-compose.yml`, `nginx.conf`, `start.sh`, dùng image Testsmith `sprint5:2.5`.
+Chạy bằng Git Bash trên Windows hoặc Bash trên Linux/macOS:
+
+```bash
+bash toolshop/start.sh
+```
+
+Script dựng các container, chờ MariaDB, nạp lại dữ liệu seed và chờ UI/API sẵn
+sàng. Chỉ dùng môi trường này cho kiểm thử nội bộ. Nạp seed sẽ đặt lại dữ liệu
+trong các container Toolshop của dự án.
+
+Trong PowerShell, sau khi bật `.venv`, đặt URL cục bộ rồi chạy:
+
+```powershell
+$env:BASE_URL = 'http://localhost:4200'
+$env:API_URL = 'http://localhost:8091'
+$env:ROUTE_PREFIX = ''
+pytest tests/bdd --collect-only -q
+pytest tests/bdd -v
+pytest
+```
+
+Kết quả thực tế ngày 11/12/2026, Windows, Python 3.12.10, Chromium, Toolshop Docker
+cục bộ; lượt BDD bật thêm `--tracing on --html=report-bdd.html --self-contained-html`:
+
+```text
+pytest tests/bdd --collect-only -q
+2 tests collected in 0.07s
+
+pytest tests/bdd -v --tracing on --html=report-bdd.html --self-contained-html
+2 passed in 11.51s
+
+pytest
+collected 6 items
+6 passed in 8.85s
+```
+
+Kết quả lịch sử trước tích hợp (commit 7aa110e) gồm 4 smoke test Sprint 1 và 2 trường hợp BDD. Trên Toolshop PROD,
+BDD đạt `2 passed in 59.74s`, toàn bộ đạt `6 passed in 22.91s` cùng ngày.
+
+### GitHub Actions và bằng chứng
+
+[![CI](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml)
+
+[![CI nhánh Sprint 2B](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/workflows/ci.yml/badge.svg?branch=sprint-2%2Fbdd-ci)](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions?query=branch%3Asprint-2%2Fbdd-ci)
+
+Badge theo dõi `main`; khi PR còn chờ merge, xem lượt chạy trên PR để biết kết quả
+của mã nguồn mới. Không dùng badge `main` để kết luận CI trên PR.
+Badge đầu hiện `no status` vì workflow chưa vào `main`; badge thứ hai theo dõi
+nhánh Sprint 2B. Sau khi merge, đối chiếu lượt chạy mới trên `main`.
+
+Workflow `.github/workflows/ci.yml` có 3 trigger: push vào `main`, `pull_request`,
+`workflow_dispatch`. Ma trận chạy trên `ubuntu-latest` với Chromium, Firefox,
+WebKit; `fail-fast: false`, giới hạn 25 phút mỗi job. CI dựng Toolshop riêng, nạp
+seed, chờ dịch vụ và dùng `BASE_URL=http://localhost:4200`,
+`API_URL=http://localhost:8091`. Nhánh Sprint 2B chạy toàn bộ `pytest`, không lọc
+`-m smoke`; dùng 2 worker và tối đa 1 lần chạy lại theo mẫu lớp.
+
+Mỗi job luôn upload artifact riêng `report-chromium`, `report-firefox`,
+`report-webkit`, giữ 7 ngày. Artifact chứa `report.html` tự chứa và
+`test-results/` (trace, screenshot khi lỗi). Tải tại Actions → lượt chạy →
+Artifacts, giải nén ngoài repo, mở `report.html`; mở trace bằng:
+
+```powershell
+playwright show-trace <thu-muc-da-giai-nen>/test-results/<ten-test>/trace.zip
+```
+
+Có thể tạo trace minh họa cục bộ bằng `pytest tests/bdd -v --tracing on`.
+Không commit `.env`, `.venv/`, `test-results/` hay `report*.html`.
+
+Lượt [CI của PR Sprint 2B #2](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48720905078)
+đã xanh cả ba job; đã tải và đọc từng artifact, mỗi báo cáo HTML có 6 test pass.
+Do tất cả test đều pass, các artifact của lượt này chỉ có `report.html`;
+`retain-on-failure` không giữ trace của test xanh.
+
+![CI xanh trên PR Sprint 2B, đủ Chromium Firefox WebKit](docs/images/ci-pr-green.png)
+
+Ảnh trên chụp lượt `48720905078`, commit `ee60e18`, nhánh `sprint-2/bdd-ci`, sự kiện
+`pull_request`; đây là CI trên PR, chưa phải CI trên `main`.
+
+![Trace Viewer mở trace BDD giỏ hàng cục bộ](docs/images/trace-viewer.png)
+
+Ảnh Trace Viewer lấy từ lượt cục bộ `pytest tests/bdd -v --tracing on` đã đạt
+`2 passed in 11.51s`, Toolshop Docker. Kịch bản `hammer / Claw Hammer / 3` hiển
+thị các thao tác và giỏ hàng: đơn giá `$11.48`, tiền dòng và tổng `$34.44`.
+Đây là trace test pass được bật để minh họa, không phải trace lỗi CI.
+
+Bài cá nhân buổi 3 đã có [PR #1](https://github.com/letrungviet2005/toolshop-practice/pull/1)
+và [lượt CI ba trình duyệt xanh](https://github.com/letrungviet2005/toolshop-practice/actions/runs/48720425115).
+Lệnh cục bộ `pytest tests/buoi3 -v` đạt `6 passed in 40.76s` trên PROD; workflow
+cá nhân chạy các bài đã hoàn thành `tests/buoi1 tests/buoi3`.
+
+### Tích hợp và thứ tự Pull Request
+
+Nhánh BDD đã tích hợp nhánh `sprint-2/api-route-data`: giữ smoke, API, route, data-driven và UI, thêm 2 case BDD. `pytest.ini` trỏ `tests/bdd/features`.
+
+Thứ tự nghiệm thu: [#1](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/1) → [#3](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/3) → [#2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) → [#4](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/4).
+Các base trung gian chỉ để tách diff; không merge PR vào nhánh trung gian. Sau khi PR trước merge vào main, đổi base PR kế tiếp về main, kiểm tra lại diff, CI và approval.
+
+`main` giữ yêu cầu một approval và ba check `test (chromium)`, `test (firefox)`, `test (webkit)`; approval cũ bị hủy khi push mới. CI và ảnh trên main còn chờ merge thực tế.
+
+
+Kết quả sau tích hợp ngày 11/12/2026, Toolshop Docker PROD cục bộ, Chromium:
+
+```text
+pytest tests/bdd -v
+2 passed in 2.56s
+pytest -n 2 -q
+30 passed in 11.54s
+```
+
+Suite gồm 11 API, 2 route, 15 UI chức năng và 2 case BDD; pytest thu thập mỗi dòng Examples thành một case.
+
+
+---
+
 ## Sprint 3 – Kiểm thử BUGGY, Báo cáo lỗi và Quy trình AI có kiểm chứng
 
 ### 1. Chạy kiểm thử trên PROD và BUGGY
@@ -310,7 +480,7 @@ pytest -n 2 -v --screenshot only-on-failure --tracing retain-on-failure
 ### 2. Job BUGGY trong GitHub Actions CI
 
 Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy song song:
-- **Job `test` (bắt buộc cho `main`)**: chạy toàn bộ bộ test (29 test case) trên Toolshop Docker PROD với 3 trình duyệt `chromium`, `firefox`, `webkit`, xuất artifact `report-chromium`, `report-firefox`, `report-webkit`.
+- **Job `test` (bắt buộc cho `main`)**: chạy toàn bộ bộ test (33 test case sau tích hợp) trên Toolshop Docker PROD với 3 trình duyệt `chromium`, `firefox`, `webkit`, xuất artifact `report-chromium`, `report-firefox`, `report-webkit`.
 - **Job `buggy` (`continue-on-error: true`, không đưa vào check bắt buộc của `main`)**: dựng Toolshop Docker bản `SPRINT=sprint5-with-bugs` với `ROUTE_PREFIX=/#`, chạy nguyên vẹn bộ test trên `chromium` không dùng `--reruns` và xuất artifact `report-buggy` (`report-buggy.html` + `test-results/`).
 
 ### 3. Bằng chứng CI và Trace Viewer
@@ -321,39 +491,42 @@ Workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy song song:
 
 ### 4. Tổng hợp kiểm thử và Báo cáo lỗi BUGGY
 
-- **Kết quả đối chiếu toàn bộ 29 test case (nhánh `sprint-3/buggy-ci`)**:
+- **Kết quả lịch sử trước tích hợp tại commit `85e3904` (29 case, ngày 11/12/2026)**:
   - Trên PROD: **`29 passed`** (xanh 100%, gồm 11 API + 2 network route + 16 UI).
-  - Trên BUGGY: **`10 failed, 18 passed, 1 error`**, trong đó đã phân loại và xác minh **6 lỗi nghiệp vụ độc lập** (`BUG-001` đến `BUG-006`), gộp 1 test trùng nguyên nhân (`BUG-003`) và loại trừ 4 ca do khác môi trường.
+  - Trên BUGGY: **`10 failed, 18 passed, 1 error`**, trong đó đã phân loại và xác minh **5 lỗi có cơ sở** (`BUG-001`, `BUG-002`, `BUG-004`, `BUG-005`, `BUG-006`); `BUG-003` không tính vì snapshot có thông báo 0 sản phẩm, loại hai ca kiểm thông báo rỗng (`BUG-003`) khỏi tổng lỗi và phân loại bốn ca khác môi trường.
 - Xem chi tiết từng lỗi, bước tái hiện thủ công, đối chiếu PROD/BUGGY và ảnh bằng chứng tại: **[docs/BUG_REPORT.md](docs/BUG_REPORT.md)**.
 
 ### 5. Bảng Test Case tổng hợp
 
-| ID | Nhóm / Chức năng | Mô tả & Node ID | Dữ liệu | Kết quả mong đợi |
-| --- | --- | --- | --- | --- |
-| TC-01 | API / Health | `tests/api/test_products_api.py::test_status_returns_toolshop` | — | HTTP 200, `app_name == "Toolshop"` |
-| TC-02 | API / Sản phẩm | `tests/api/test_products_api.py::test_products_first_page_has_pagination_and_product_shape` | `page=1` | Đủ khóa phân trang, `id`/`name`/`price > 0` hợp lệ |
-| TC-03 | API / Tìm kiếm | `tests/api/test_products_api.py::test_search_api_returns_only_matching_names` (4 case) | [data/search_keywords.json](data/search_keywords.json) | Danh sách không rỗng, mọi tên chứa từ khóa |
-| TC-04 | API / Lỗi 4xx | `tests/api/test_products_api.py::test_protected_or_missing_resource_returns_4xx` (2 case) | `/users/me`, `/products/does-not-exist` | Trả về `401` và `404` |
-| TC-05 | API / Đăng ký | `tests/api/test_users_api.py::test_register_empty_body_returns_422_with_field_errors` | `{}` | HTTP 422, có lỗi `email` và `password` |
-| TC-06 | API / Hồ sơ có token | `tests/api/test_users_api.py::test_users_me_with_token_returns_own_profile` | `auth_headers`, `test_user` | HTTP 200, `email` khớp `test_user` |
-| TC-07 | API / Giỏ hàng | `tests/api/test_carts_api.py::test_cart_add_product_quantity_two_is_stored` | `new_cart`, `quantity=2` | `GET /carts/{id}` có 1 mục, `quantity == 2` |
-| TC-08 | Route / Chặn ảnh | `tests/ui/test_network.py::test_home_without_images_still_lists_products` | `route.abort()` ảnh | Danh sách sản phẩm vẫn hiển thị, có URL ảnh bị chặn |
-| TC-09 | Route / Lưới rỗng | `tests/ui/test_network.py::test_home_with_empty_product_list_shows_no_results` | `EMPTY_PAGE` | Hiện `"There are no products found."`, 0 thẻ |
-| TC-10 | UI / Tìm kiếm | `tests/ui/test_smoke.py::test_search_pliers_shows_only_matching_products` | `pliers` | Mọi sản phẩm trả về chứa `pliers` |
-| TC-11 | UI / Tìm không thấy | `tests/ui/test_catalog.py::test_search_unknown_keyword_shows_no_results_message` | `zzz-no-such-tool` | Hiện `"There are no products found."`, 0 thẻ |
-| TC-12 | UI / Sắp xếp giá | `tests/ui/test_catalog.py::test_sort_by_price_orders_products` (2 case) | `price,asc`, `price,desc` | Danh sách giá đúng thứ tự tăng/giảm |
-| TC-13 | UI / Bộ lọc | `tests/ui/test_catalog.py::test_filter_category_hammer_shows_matching_products` | Danh mục `Hammer` | Mọi sản phẩm hiển thị chứa `hammer` |
-| TC-14 | UI / Chi tiết | `tests/ui/test_smoke.py::test_add_three_claw_hammers_updates_cart_badge` | `Claw Hammer`, SL `3` | Toast thành công, badge giỏ hàng bằng `3` |
-| TC-15 | UI / Chi tiết | `tests/ui/test_catalog.py::test_product_detail_displays_matching_name_and_price` | Sản phẩm đầu trang | Tên và đơn giá chi tiết khớp trang chủ |
-| TC-16 | UI / Nhãn header | `tests/ui/test_catalog.py::test_header_displays_contact_and_search_labels` | — | Menu ghi `Contact`, nút tìm ghi `Search` |
-| TC-17 | UI / Giỏ hàng | `tests/ui/test_cart_ui.py::test_cart_line_price_equals_unit_price_times_quantity` | `Combination Pliers`, SL `2` | Thành tiền dòng = `unit_price * 2`, tổng khớp |
-| TC-18 | UI / Giỏ hàng | `tests/ui/test_cart_ui.py::test_cart_continue_shopping_returns_to_home` | `Hammer` | Bấm `Continue Shopping` về lại lưới trang chủ |
-| TC-19 | UI / Xác thực | `tests/ui/test_smoke.py::test_login_nonexistent_email_shows_error` | Email không tồn tại | Hiện `"Invalid email or password"`, giữ URL `/auth/login` |
-| TC-20 | UI / Xác thực | `tests/ui/test_account_contact.py::test_login_empty_form_shows_required_errors` | Form trống | Hiện `"Email is required"` và `"Password is required"` |
-| TC-21 | UI / Liên hệ | `tests/ui/test_smoke.py::test_empty_contact_form_shows_required_errors` | Form trống | Hiện `"Subject is required"` và `"Message is required"` |
-| TC-22 | UI / Tài khoản | `tests/ui/test_account_contact.py::test_logged_in_account_page_shows_user_menu` | `logged_in_page` | Mở `/account`, tiêu đề `"My account"`, menu có `"QA Bot"` |
-| TC-23 | UI / Liên hệ (AI) | `tests/ui/test_contact_ai.py::test_contact_without_subject_shows_error` | Bỏ trống `subject` | Hiện `"Subject is required"` |
-| TC-24 | UI / Đính kèm tệp | `tests/ui/test_contact_ai.py::test_contact_non_empty_attachment_shows_error` | `tmp_path/note.txt` (không rỗng) | Hiện `"File should be empty."` |
+| ID | Nhóm / Chức năng | Mô tả & Node ID | Các bước | Dữ liệu | Kết quả mong đợi |
+| --- | --- | --- | --- | --- | --- |
+| TC-01 | API / Health | `tests/api/test_products_api.py::test_status_returns_toolshop` | Gọi GET /status; đọc JSON | — | HTTP 200, `app_name == "Toolshop"` |
+| TC-02 | API / Sản phẩm | `tests/api/test_products_api.py::test_products_first_page_has_pagination_and_product_shape` | Gọi GET /products?page=1; kiểm khóa và từng item | `page=1` | Đủ khóa phân trang, `id`/`name`/`price > 0` hợp lệ |
+| TC-03 | API / Tìm kiếm | `tests/api/test_products_api.py::test_search_api_returns_only_matching_names` (4 case) | Đọc từng keyword JSON; gọi search; kiểm từng tên | [data/search_keywords.json](data/search_keywords.json) | Danh sách không rỗng, mọi tên chứa từ khóa |
+| TC-04 | API / Lỗi 4xx | `tests/api/test_products_api.py::test_protected_or_missing_resource_returns_4xx` (2 case) | Gọi từng path không có Authorization; kiểm status | `/users/me`, `/products/does-not-exist` | Trả về `401` và `404` |
+| TC-05 | API / Đăng ký | `tests/api/test_users_api.py::test_register_empty_body_returns_422_with_field_errors` | POST đăng ký với payload rỗng; đọc lỗi | `{}` | HTTP 422, có lỗi `email` và `password` |
+| TC-06 | API / Hồ sơ có token | `tests/api/test_users_api.py::test_users_me_with_token_returns_own_profile` | Tạo user/token bằng fixture; GET /users/me | `auth_headers`, `test_user` | HTTP 200, `email` khớp `test_user` |
+| TC-07 | API / Giỏ hàng | `tests/api/test_carts_api.py::test_cart_add_product_quantity_two_is_stored` | Tạo giỏ; thêm sản phẩm số lượng 2; GET giỏ | `new_cart`, `quantity=2` | `GET /carts/{id}` có 1 mục, `quantity == 2` |
+| TC-08 | Route / Chặn ảnh | `tests/ui/test_network.py::test_home_without_images_still_lists_products` | Đăng ký route.abort ảnh; mở trang chủ | `route.abort()` ảnh | Danh sách sản phẩm vẫn hiển thị, có URL ảnh bị chặn |
+| TC-09 | Route / Lưới rỗng | `tests/ui/test_network.py::test_home_with_empty_product_list_shows_no_results` | Mock JSON danh sách rỗng; mở trang chủ | `EMPTY_PAGE` | Hiện `"There are no products found."`, 0 thẻ |
+| TC-10 | UI / Tìm kiếm | `tests/ui/test_smoke.py::test_search_pliers_shows_only_matching_products` | Mở trang chủ; tìm pliers; đọc tên kết quả | `pliers` | Mọi sản phẩm trả về chứa `pliers` |
+| TC-11 | UI / Tìm không thấy | `tests/ui/test_catalog.py::test_search_unknown_keyword_shows_no_results_message` | Tìm zzz-no-such-tool; kiểm trạng thái rỗng | `zzz-no-such-tool` | Hiện `"There are no products found."`, 0 thẻ |
+| TC-12 | UI / Sắp xếp giá | `tests/ui/test_catalog.py::test_sort_by_price_orders_products` (2 case) | Chọn từng chiều sort; đọc dãy giá | `price,asc`, `price,desc` | Danh sách giá đúng thứ tự tăng/giảm |
+| TC-13 | UI / Bộ lọc | `tests/ui/test_catalog.py::test_filter_category_hammer_shows_matching_products` | Chọn danh mục Hammer; đọc tên sản phẩm | Danh mục `Hammer` | Mọi sản phẩm hiển thị chứa `hammer` |
+| TC-14 | UI / Chi tiết | `tests/ui/test_smoke.py::test_add_three_claw_hammers_updates_cart_badge` | Mở Claw Hammer; nhập 3; thêm giỏ | `Claw Hammer`, SL `3` | Toast thành công, badge giỏ hàng bằng `3` |
+| TC-15 | UI / Chi tiết | `tests/ui/test_catalog.py::test_product_detail_displays_matching_name_and_price` | Đọc tên/giá ở catalog; mở chi tiết; đối chiếu | Sản phẩm đầu trang | Tên và đơn giá chi tiết khớp trang chủ |
+| TC-16 | UI / Nhãn header | `tests/ui/test_catalog.py::test_header_displays_contact_and_search_labels` | Mở trang chủ; đọc nhãn Contact và Search | — | Menu ghi `Contact`, nút tìm ghi `Search` |
+| TC-17 | UI / Giỏ hàng | `tests/ui/test_cart_ui.py::test_cart_line_price_equals_unit_price_times_quantity` | Thêm Combination Pliers số lượng 2; mở giỏ; tính tiền | `Combination Pliers`, SL `2` | Thành tiền dòng = `unit_price * 2`, tổng khớp |
+| TC-18 | UI / Giỏ hàng | `tests/ui/test_cart_ui.py::test_cart_continue_shopping_returns_to_home` | Thêm Hammer; đợi giỏ có hàng; bấm Continue Shopping | `Hammer` | Bấm `Continue Shopping` về lại lưới trang chủ |
+| TC-19 | UI / Xác thực | `tests/ui/test_smoke.py::test_login_nonexistent_email_shows_error` | Điền email không tồn tại và mật khẩu thử nghiệm; Login | Email không tồn tại | Hiện `"Invalid email or password"`, giữ URL `/auth/login` |
+| TC-20 | UI / Xác thực | `tests/ui/test_account_contact.py::test_login_empty_form_shows_required_errors` | Mở Login; gửi form trống | Form trống | Hiện `"Email is required"` và `"Password is required"` |
+| TC-21 | UI / Liên hệ | `tests/ui/test_smoke.py::test_empty_contact_form_shows_required_errors` | Mở Contact; gửi form trống | Form trống | Hiện `"Subject is required"` và `"Message is required"` |
+| TC-22 | UI / Tài khoản | `tests/ui/test_account_contact.py::test_logged_in_account_page_shows_user_menu` | Tái sử dụng storage_state; mở Account | `logged_in_page` | Mở `/account`, tiêu đề `"My account"`, menu có `"QA Bot"` |
+| TC-23 | UI / Liên hệ (AI) | `tests/ui/test_contact_ai.py::test_contact_without_subject_shows_error` | Điền các trường khác hợp lệ; bỏ subject; gửi | Bỏ trống `subject` | Hiện `"Subject is required"` |
+| TC-24 | UI / Đính kèm tệp | `tests/ui/test_contact_ai.py::test_contact_non_empty_attachment_shows_error` | Tạo tệp không rỗng; điền form; attach; gửi | `tmp_path/note.txt` (không rỗng) | Hiện `"File should be empty."` |
+| TC-25 | UI / Thanh trượt | `tests/ui/test_interactions.py::test_price_slider_max_20_shows_only_products_up_to_20` | Mở catalog; PageDown bốn lần trên thanh trượt; chờ phản hồi | Max 100 → 20 | Max 20, danh sách khớp phản hồi, mọi giá <= 20 |
+| TC-26 | UI / Tab mới | `tests/ui/test_interactions.py::test_footer_github_link_opens_in_new_tab` | Bắt page mới; bấm link GitHub footer; kiểm hai tab | Link repo Toolshop | Tab mới đúng repo, tab gốc giữ catalog |
+| TC-27 | BDD / Mua hàng | `tests/bdd/test_cart.py` (2 Examples) | Tìm → mở sản phẩm → thêm số lượng → mở giỏ → đối chiếu | pliers / Combination Pliers / 1; hammer / Claw Hammer / 3 | Đúng sản phẩm, số lượng, tiền dòng và tổng |
 
 ### 6. Sử dụng AI
 
@@ -362,3 +535,28 @@ Quy trình minh họa trên [tests/ui/test_contact_ai.py](tests/ui/test_contact_
 | Test | Công cụ | AI viết gì | Sai hoặc thiếu ở đâu | Đã sửa thành | Commit |
 | --- | --- | --- | --- | --- | --- |
 | `test_contact_without_subject_shows_error` | AI Agent (bản nháp đầu) | Dùng `page.goto("/contact")`, gọi trực tiếp `page.get_by_test_id(...)` cho 5 phần tử và chỉ kiểm `expect(page.get_by_test_id("subject-error")).to_be_visible()` | (1) Gọi `page.goto("/contact")` trực tiếp không qua `BasePage.route_prefix` nên lỗi đường dẫn trên BUGGY (`/#`); (2) Vi phạm POM vì để locator trong `tests/`; (3) Assertion lỏng, chỉ kiểm hiển thị mà không kiểm đúng nội dung chữ `"Subject is required"`; (4) Thiếu docstring 3 dòng | Chuyển sang dùng `ContactPage(page).open()`, dùng thuộc tính Page Object (`first_name`, `last_name`, `email`, `message`, `submit()`), siết assertion thành `expect(contact.errors).to_contain_text(["Subject is required"])`, bổ sung docstring 3 dòng và thêm test đính kèm tệp không rỗng `test_contact_non_empty_attachment_shows_error` kiểm `"File should be empty."` | Draft: [`2d57408`](https://github.com/letrungviet2005/Lab01_AutomationTesting/commit/2d57408) → Sửa: [`f52c86d`](https://github.com/letrungviet2005/Lab01_AutomationTesting/commit/f52c86d) |
+
+
+### Trạng thái chuẩn bị nghiệm thu sau audit
+
+Bản tích hợp giữ đủ smoke, API, route, UI, BDD và job BUGGY. Thu thập thực tế đủ 33 case: 11 API, 2 BDD, 2 route và 18 UI chức năng (gồm upload, thanh trượt, tab mới).
+
+Kết quả ngày 11/12/2026 trên Toolshop Docker PROD cục bộ, Chromium:
+
+```text
+pytest --collect-only -q
+33 tests collected in 0.10s
+pytest tests/bdd -v
+2 passed in 3.05s
+pytest -m smoke -q
+5 passed, 28 deselected in 4.58s
+pytest -n 2 -q --tracing retain-on-failure --screenshot only-on-failure --html=report.html --self-contained-html
+33 passed in 47.97s
+```
+
+Bốn smoke UI gốc giữ nguyên; case smoke thứ năm là API /status. HTML và trace không đưa vào commit; CI lưu trong artifact.
+
+- `letrungviet2005`: chủ repo, Admin; `DinhDuong1610`: collaborator Write; `meomeohuhu`: lời mời Write còn Pending (kiểm tra 11/12/2026).
+- PR #1 → #3 → #2 → #4; tất cả chưa merge và chưa có approval tại thời điểm cập nhật. Yêu cầu review PR #1 đã gửi tới `DinhDuong1610`.
+- `main` bắt buộc PR, một approval và ba check `test (chromium)`, `test (firefox)`, `test (webkit)`; job BUGGY không bắt buộc.
+- Chưa có Actions trên main. Hai ảnh hiện tại là minh chứng PR BDD và trace cục bộ; chỉ bổ sung ảnh main sau lượt chạy thật, qua PR tiếp theo.

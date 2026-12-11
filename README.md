@@ -14,7 +14,7 @@ Trạng thái được kiểm tra qua GitHub ngày 11/12/2026:
 | --- | --- | --- |
 | `letrungviet2005` | Chủ repo, quản trị | Có quyền quản trị repo |
 | `meomeohuhu` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
-| `DinhDuong1610` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
+| `DinhDuong1610` | Collaborator, Write | Đã chấp nhận lời mời; quyền Write được xác minh ngày 11/12/2026 |
 
 Repo nhóm: [Lab01_AutomationTesting](https://github.com/letrungviet2005/Lab01_AutomationTesting),
 chế độ Public. Kiểm tra lời mời tại [Settings → Collaborators](https://github.com/letrungviet2005/Lab01_AutomationTesting/settings/access).
@@ -259,3 +259,30 @@ pytest -n 2 -v                    -> 26 passed in 35.48s
 - Pull Request nửa đầu Sprint 2: [PR #3](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/3) (nhánh `sprint-2/api-route-data`, base tạm `sprint-1/smoke-tests` trong lúc chờ [PR #1](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/1) được merge vào `main`; [PR #2](https://github.com/letrungviet2005/Lab01_AutomationTesting/pull/2) hiện thuộc Sprint 2B).
 - Workflow CI (`.github/workflows/ci.yml`) khởi chạy Toolshop Docker nội bộ và chạy toàn bộ suite trên 3 trình duyệt với `-n 2 --reruns 1`, tải lên artifact `report-chromium`, `report-firefox`, `report-webkit`.
 - Lượt Actions đã xác minh xanh cả 3 trình duyệt (`test (chromium)`, `test (firefox)`, `test (webkit)`): [Actions run #4](https://github.com/letrungviet2005/Lab01_AutomationTesting/actions/runs/48725349759).
+
+
+### 8. Bổ sung tương tác trước khi kết thúc Sprint 2
+
+`tests/ui/test_interactions.py` bổ sung hai tình huống:
+
+| Test | Các bước | Kết quả mong đợi |
+| --- | --- | --- |
+| `test_price_slider_max_20_shows_only_products_up_to_20` | Mở trang chủ; focus thanh trượt tối đa; bấm PageDown bốn lần, chờ từng phản hồi danh sách | Giá trị tối đa bằng 20; tên sản phẩm khớp phản hồi cuối; danh sách giá không rỗng và mọi giá trong khoảng (0, 20] |
+| `test_footer_github_link_opens_in_new_tab` | Mở trang chủ; bắt sự kiện trang mới khi bấm link GitHub ở footer | Tab mới mở đúng repo Toolshop; tab gốc giữ URL và danh sách sản phẩm |
+
+Locator và thao tác nằm trong `HomePage`; test giữ assertion. Không dùng chờ cố định.
+
+```powershell
+pytest tests/ui/test_interactions.py -v
+```
+
+Kết quả kiểm tra ngày 11/12/2026 trên Toolshop Docker PROD cục bộ, Chromium:
+
+```text
+pytest tests/ui/test_interactions.py -v --tracing retain-on-failure
+2 passed in 27.81s
+pytest -n 2 -q
+28 passed in 9.91s
+```
+
+Tổng hiện tại của nhánh nửa đầu Sprint 2 là 28 case (11 API, 2 route, 15 UI chức năng).

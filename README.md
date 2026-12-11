@@ -14,7 +14,7 @@ chặn/giả lập mạng (`page.route()`), data-driven (`parametrize`), CI đa 
 | Thành viên GitHub | Vai trò | Phạm vi phụ trách thực tế | Trạng thái |
 | --- | --- | --- | --- |
 | `letrungviet2005` | Chủ repo / QA Lead | Khởi tạo khung POM, smoke test Sprint 1, bộ API/route/UI Sprint 2, job BUGGY trong CI, báo cáo lỗi `docs/BUG_REPORT.md`, quy trình 2 commit AI và hoàn thiện README | Đã triển khai & mở PR |
-| `meomeohuhu` | Thành viên (Write) | Review PR, kiểm tra quy ước POM/assertion, xác nhận tái hiện lỗi thủ công và chuẩn bị vấn đáp | Lời mời Write đang Pending |
+| `meomeohuhu` | Collaborator (Write) | Review PR, kiểm tra quy ước POM/assertion, xác nhận tái hiện lỗi thủ công và chuẩn bị vấn đáp | Quyền Write xác minh ngày 11/12/2026; chưa có review |
 | `DinhDuong1610` | Collaborator (Write) | Review PR, kiểm tra kết quả CI/artifact và chuẩn bị vấn đáp | Quyền Write xác minh ngày 11/12/2026; chưa có review |
 
 ## Báo cáo Sprint 1
@@ -30,7 +30,7 @@ Trạng thái được kiểm tra qua GitHub ngày 11/12/2026:
 | Tài khoản GitHub | Vai trò / quyền | Trạng thái đã xác minh |
 | --- | --- | --- |
 | `letrungviet2005` | Chủ repo, quản trị | Có quyền quản trị repo |
-| `meomeohuhu` | Được mời quyền ghi | Lời mời đang chờ chấp nhận; chưa có trong danh sách collaborator |
+| `meomeohuhu` | Collaborator, Write | Đã chấp nhận lời mời; quyền Write được xác minh ngày 11/12/2026 |
 | `DinhDuong1610` | Collaborator, Write | Đã chấp nhận lời mời; quyền Write được xác minh ngày 11/12/2026 |
 
 Repo nhóm: [Lab01_AutomationTesting](https://github.com/letrungviet2005/Lab01_AutomationTesting),
@@ -556,7 +556,7 @@ pytest -n 2 -q --tracing retain-on-failure --screenshot only-on-failure --html=r
 
 Bốn smoke UI gốc giữ nguyên; case smoke thứ năm là API /status. HTML và trace không đưa vào commit; CI lưu trong artifact.
 
-- `letrungviet2005`: chủ repo, Admin; `DinhDuong1610`: collaborator Write; `meomeohuhu`: lời mời Write còn Pending (kiểm tra 11/12/2026).
+- `letrungviet2005`: chủ repo, Admin; `DinhDuong1610`: collaborator Write; `meomeohuhu`: collaborator Write (kiểm tra lại 11/12/2026); không còn lời mời Pending.
 - PR #1 → #3 → #2 → #4; tất cả chưa merge và chưa có approval tại thời điểm cập nhật. Yêu cầu review PR #1 đã gửi tới `DinhDuong1610`.
 - `main` bắt buộc PR, một approval và ba check `test (chromium)`, `test (firefox)`, `test (webkit)`; job BUGGY không bắt buộc.
 - Chưa có Actions trên main. Hai ảnh hiện tại là minh chứng PR BDD và trace cục bộ; chỉ bổ sung ảnh main sau lượt chạy thật, qua PR tiếp theo.
